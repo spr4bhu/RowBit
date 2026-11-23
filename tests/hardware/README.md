@@ -14,3 +14,4 @@ The tests program the board themselves and skip if the board is not connected.
 | `test_copy.py` | Row copy overwrites the destination with the source. |
 | `test_init.py` | Row init sets every row to the pattern. |
 | `test_subarrays.py` | Every subarray boundary is found; copies work inside a subarray and fail across. |
+| `test_timing_sweep.py` | With the first row fully open, only the copy gap copies; other gaps change nothing. |
