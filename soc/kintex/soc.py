@@ -16,7 +16,7 @@ from litex_boards.platforms import xilinx_kc705
 
 from soc.sequencer import add_sequencer
 
-SYS_CLK_FREQ = 100e6  # DDR3-800, 2.5 ns command step; LiteX's 125 MHz default misses timing by a few % at times
+SYS_CLK_FREQ = 200e6  # DDR3-1600, 1.25 ns command step; needs a CPU that closes timing there
 UART_BAUDRATE = 921_600  # the board's CP2103 echoes 256/256 bytes at this rate, only half at 1 Mbaud
 
 
@@ -70,14 +70,14 @@ class KintexSoC(SoCCore):
 
 def build_soc():
     soc = KintexSoC(
-        cpu_type="vexriscv",
-        cpu_variant="lite",  # only runs the BIOS DRAM calibration
+        cpu_type=None if os.environ.get("EXPLORE_NO_CPU") else "serv",  # bit-serial and tiny; only runs the BIOS DRAM calibration
         uart_name="crossover+uartbone",
         uart_baudrate=UART_BAUDRATE,
         integrated_rom_size=0x20000,  # LiteX's default size, holds the BIOS
     )
     soc.add_constant("UART_BAUDRATE", UART_BAUDRATE)  # the host reads it from csr.csv
-    add_sequencer(soc)
+    if not os.environ.get("EXPLORE_NO_SEQUENCER"):
+        add_sequencer(soc)
     return soc
 
 

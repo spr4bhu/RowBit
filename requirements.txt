@@ -16,3 +16,4 @@ PyYAML==6.0.4
 numpy==2.5.5
 pytest==9.2.0
 cocotb==2.1.0
+pythondata-cpu-serv==1.2.0.post146
