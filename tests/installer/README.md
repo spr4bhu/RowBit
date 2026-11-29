@@ -4,4 +4,4 @@
 
 | File | What it checks |
 |---|---|
-| `test_prerequisites.py` | Stops with instructions when Homebrew or Nix is missing. |
+| `test_prerequisites.py` | Stops with instructions when Homebrew or Nix (macOS) or a build tool (Linux) is missing. |

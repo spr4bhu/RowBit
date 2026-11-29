@@ -14,7 +14,7 @@ data to the CPU.
 
 ## Installation
 
-Only tested on Apple Silicon Macs. Needs [Homebrew](https://brew.sh) and [Nix](https://determinate.systems/nix-installer).
+Works on Apple Silicon Macs (needs [Homebrew](https://brew.sh) and [Nix](https://determinate.systems/nix-installer)) and on x86_64 Linux (no root; needs git, curl, cmake, ninja, a C++ compiler and the Boost and Eigen headers).
 
 ```sh
 scripts/setup-toolchain.sh   # installs the pinned toolchain and .venv; safe to re-run

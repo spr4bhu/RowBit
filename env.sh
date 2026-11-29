@@ -5,10 +5,18 @@ export ROWBIT_PART
 
 export ROWBIT_FAMILY
 export PRJXRAY_DB_DIR="$ROWBIT_TOOLS_DIR/prjxray-db-$PRJXRAY_DB_COMMIT"
-export PATH="$ROWBIT_ROOT/scripts:$ROWBIT_TOOLS_DIR/nextpnr/build:$HOME/.nix-profile/bin:$PATH"
+if [ "$(uname -s)" = Darwin ]; then
+  export PRJXRAY_BIN="$HOME/.nix-profile/bin"
+  tool_dirs="$PRJXRAY_BIN"
+else
+  export PRJXRAY_BIN="$PRJXRAY_DIR/install/bin"
+  tool_dirs="$PRJXRAY_BIN:$OSS_CAD_SUITE_DIR/bin:$RISCV_GCC_DIR/bin:$UV_DIR:$CMAKE_DIR/bin"
+fi
+export PATH="$ROWBIT_ROOT/scripts:$ROWBIT_TOOLS_DIR/nextpnr/build:$tool_dirs:$PATH"
+unset tool_dirs
 
-# Homebrew's RISC-V compiler is named riscv64-elf-*.
-export LITEX_ENV_CC_TRIPLE="riscv64-elf"
+# LiteX builds firmware with the RISC-V compiler named <triple>-gcc.
+export LITEX_ENV_CC_TRIPLE="${RISCV_GCC%-gcc}"
 # Hide fasm's harmless "slow parser" warning.
 export PYTHONWARNINGS="ignore::RuntimeWarning"
 # The Arty's UART is the second FTDI port.

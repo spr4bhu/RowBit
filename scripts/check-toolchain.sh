@@ -26,14 +26,22 @@ prjxray_flake_installed() {
 
 check yosys "$YOSYS_VERSION" "$(yosys -V 2>/dev/null | awk '{print $2}')"
 check openfpgaloader "$OPENFPGALOADER_VERSION" "$(openFPGALoader --version 2>&1 | sed -n 's/^openFPGALoader v//p')"
-check riscv64-elf-gcc "$RISCV_GCC_VERSION" "$(riscv64-elf-gcc -dumpversion 2>/dev/null)"
+check "$RISCV_GCC" "$RISCV_GCC_VERSION" "$("$RISCV_GCC" -dumpversion 2>/dev/null)"
 check iverilog "$ICARUS_VERSION" "$(iverilog -V 2>/dev/null | sed -n '1s/.*version \([0-9.]*\).*/\1/p')"
 check verilator "$VERILATOR_VERSION" "$(verilator --version 2>/dev/null | awk '{print $2}')"
 check python "$PYTHON_VERSION" "$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
-check prjxray "$PRJXRAY_FLAKE" "$(prjxray_flake_installed)"
+if [ "$(uname -s)" = Darwin ]; then
+  check prjxray "$PRJXRAY_FLAKE" "$(prjxray_flake_installed)"
+else
+  check cmake "$CMAKE_VERSION" "$(cmake --version 2>/dev/null | sed -n '1s/cmake version //p')"
+  check uv "$UV_VERSION" "$("$UV_DIR/uv" --version 2>/dev/null | awk '{print $2}')"
+  check prjxray "$PRJXRAY_COMMIT" "$(commit_of "$PRJXRAY_DIR")"
+fi
 check nextpnr "$NEXTPNR_COMMIT" "$(commit_of "$nextpnr_dir")"
-check nextpnr-binary "${NEXTPNR_COMMIT:0:8}" \
-  "$("$nextpnr_dir/build/nextpnr-himbaechel" --version 2>&1 | sed -n 's/.*(Version \([0-9a-f]*\)).*/\1/p')"
+# The binary reports git's abbreviated hash, whose length varies; it must be a prefix of the pinned commit.
+binary_commit="$("$nextpnr_dir/build/nextpnr-himbaechel" --version 2>&1 | sed -n 's/.*(Version \([0-9a-f]*\)).*/\1/p')"
+[ -n "$binary_commit" ] && [[ "$NEXTPNR_COMMIT" == "$binary_commit"* ]] && binary_commit="$NEXTPNR_COMMIT"
+check nextpnr-binary "$NEXTPNR_COMMIT" "$binary_commit"
 check prjxray-db "$PRJXRAY_DB_COMMIT" "$(commit_of "$prjxray_db_dir")"
 
 # The part's fabric (die) and family, as prjxray-db maps them.
