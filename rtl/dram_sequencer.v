@@ -5,6 +5,7 @@ module dram_sequencer #(
     parameter PROGRAM_DEPTH = 1024,
     parameter WRITE_DEPTH   = 512,
     parameter READ_DEPTH    = 2048,
+    parameter LANES         = 4,   // 32-bit words per data entry: the DFI data width / 32, a power of two
     parameter WRITE_LATENCY = 1,   // sys cycles from a WR command to its data on DFI
     parameter DRAIN_CYCLES  = 16,  // longer than the read latency, so the last reads land
     parameter REFRESH_RECOVERY_CYCLES = 16  // >= tRFC after the controller's REF (160 ns at 75 MHz)
@@ -37,12 +38,12 @@ module dram_sequencer #(
     output reg [3:0]                dfi_we_n,
     output reg [3:0]                dfi_wrdata_en,
     output reg [3:0]                dfi_rddata_en,
-    output     [127:0]              dfi_wrdata,
-    output     [15:0]               dfi_wrdata_mask,
+    output     [32*LANES-1:0]       dfi_wrdata,
+    output     [4*LANES-1:0]        dfi_wrdata_mask,
     output     [3:0]                dfi_cke,
     output     [3:0]                dfi_odt,
     output     [3:0]                dfi_reset_n,
-    input      [127:0]              dfi_rddata,
+    input      [32*LANES-1:0]       dfi_rddata,
     input                           dfi_rddata_valid
 );
     localparam ACT = 3'd1, PRE = 3'd2, RD = 3'd3, WR = 3'd4, REF = 3'd5, ZQCS = 3'd6;
@@ -50,8 +51,10 @@ module dram_sequencer #(
     localparam PROGRAM_BITS = $clog2(PROGRAM_DEPTH);
     localparam WRITE_BITS   = $clog2(WRITE_DEPTH);
     localparam READ_BITS    = $clog2(READ_DEPTH);
+    localparam LANE_BITS    = $clog2(LANES);
+    localparam REGION_SHIFT = 12 + LANE_BITS;  // word-address bit where the 4 bus regions start
 
-    assign dfi_wrdata_mask = 16'h0000;
+    assign dfi_wrdata_mask = {4*LANES{1'b0}};
     assign dfi_cke         = 4'b1111;
     assign dfi_odt         = 4'b1111;
     assign dfi_reset_n     = 4'b1111;
@@ -79,10 +82,12 @@ module dram_sequencer #(
     endfunction
 
     // ---- bus decode
-    wire        bus_write      = wb_cyc & wb_stb & wb_we & ~wb_ack;
-    wire [1:0]  bus_region     = wb_adr[15:14];
-    wire [1:0]  bus_lane       = wb_adr[1:0];
-    wire [11:0] bus_entry      = wb_adr[13:2];
+    wire                      bus_write     = wb_cyc & wb_stb & wb_we & ~wb_ack;
+    wire [1:0]                bus_region    = wb_adr[REGION_SHIFT +: 2];
+    wire [1:0]                bus_word      = wb_adr[1:0];  // register, or word of an instruction
+    wire [LANE_BITS-1:0]      bus_lane      = wb_adr[LANE_BITS-1:0];  // word of a data entry
+    wire [REGION_SHIFT-3:0]   program_entry = wb_adr[REGION_SHIFT-1:2];
+    wire [REGION_SHIFT-LANE_BITS-1:0] data_entry = wb_adr[REGION_SHIFT-1:LANE_BITS];
 
     // ---- state
     reg [1:0]              state;
@@ -96,7 +101,7 @@ module dram_sequencer #(
     reg [READ_BITS:0]      read_count;
     reg [READ_BITS:0]      expected_reads;
     wire                   program_fits = program_length != 0 & program_length <= PROGRAM_DEPTH;
-    wire                   start        = bus_write & bus_region == 2'd0 & bus_lane == 2'd0 & wb_dat_w[0] &
+    wire                   start        = bus_write & bus_region == 2'd0 & bus_word == 2'd0 & wb_dat_w[0] &
                                           state == IDLE;
 
     // ---- program memory: 4 lanes of 32 bits form one 128-bit instruction
@@ -104,36 +109,38 @@ module dram_sequencer #(
     wire         issue = state == RUN & wait_count == 0 & ~last_issued;
     wire [PROGRAM_BITS-1:0] pc_next = start ? 0 : issue ? pc + 1'b1 : pc;
 
-    // ---- write data memory: each bundle with a WR takes the next 128-bit entry
-    wire [127:0] write_entry;
-    reg  [127:0] write_pipeline [0:WRITE_LATENCY-1];
+    // ---- write data memory: each bundle with a WR takes the next entry
+    wire [32*LANES-1:0] write_entry;
+    reg  [32*LANES-1:0] write_pipeline [0:WRITE_LATENCY-1];
     assign dfi_wrdata = write_pipeline[WRITE_LATENCY-1];
 
     // ---- read data memory: only bursts answering our own RDs are stored
     wire        capture = dfi_select & dfi_rddata_valid & read_count != expected_reads;
-    wire [31:0] read_lane [0:3];
-    reg  [1:0]  read_lane_selected;
+    wire [31:0]          read_lane [0:LANES-1];
+    reg  [LANE_BITS-1:0] read_lane_selected;
 
-    genvar lane;
+    genvar word, lane;
     generate
-        for (lane = 0; lane < 4; lane = lane + 1) begin : lanes
+        for (word = 0; word < 4; word = word + 1) begin : instruction_words
             simple_dual_port_ram #(.WIDTH(32), .DEPTH(PROGRAM_DEPTH)) program_ram (
                 .clk(clk),
-                .write_enable(bus_write & bus_region == 2'd1 & bus_lane == lane),
-                .write_address(bus_entry[PROGRAM_BITS-1:0]), .write_data(wb_dat_w),
-                .read_address(pc_next), .read_data(instruction[32*lane +: 32]));
+                .write_enable(bus_write & bus_region == 2'd1 & bus_word == word),
+                .write_address(program_entry[PROGRAM_BITS-1:0]), .write_data(wb_dat_w),
+                .read_address(pc_next), .read_data(instruction[32*word +: 32]));
+        end
 
+        for (lane = 0; lane < LANES; lane = lane + 1) begin : data_lanes
             simple_dual_port_ram #(.WIDTH(32), .DEPTH(WRITE_DEPTH)) write_ram (
                 .clk(clk),
                 .write_enable(bus_write & bus_region == 2'd2 & bus_lane == lane),
-                .write_address(bus_entry[WRITE_BITS-1:0]), .write_data(wb_dat_w),
+                .write_address(data_entry[WRITE_BITS-1:0]), .write_data(wb_dat_w),
                 .read_address(write_count[WRITE_BITS-1:0]), .read_data(write_entry[32*lane +: 32]));
 
             simple_dual_port_ram #(.WIDTH(32), .DEPTH(READ_DEPTH)) read_ram (
                 .clk(clk),
                 .write_enable(capture),
                 .write_address(read_count[READ_BITS-1:0]), .write_data(dfi_rddata[32*lane +: 32]),
-                .read_address(bus_entry[READ_BITS-1:0]), .read_data(read_lane[lane]));
+                .read_address(data_entry[READ_BITS-1:0]), .read_data(read_lane[lane]));
         end
     endgenerate
 
@@ -224,7 +231,7 @@ module dram_sequencer #(
         read_lane_selected <= bus_lane;
         if (rst)
             program_length <= 0;
-        else if (bus_write & bus_region == 2'd0 & bus_lane == 2'd1)
+        else if (bus_write & bus_region == 2'd0 & bus_word == 2'd1)
             program_length <= wb_dat_w;
     end
 
@@ -232,7 +239,7 @@ module dram_sequencer #(
     reg [31:0] register_value;
     always @(posedge clk) begin
         bus_region_q <= bus_region;
-        case (bus_lane)
+        case (bus_word)
             2'd0:    register_value <= {30'b0, done, state != IDLE};
             2'd1:    register_value <= program_length;
             2'd2:    register_value <= {{(31 - READ_BITS){1'b0}}, read_count};

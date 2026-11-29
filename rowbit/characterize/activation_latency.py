@@ -6,7 +6,7 @@ BURSTS_PER_PROGRAM = (PROGRAM_DEPTH - 1) // COMMANDS_PER_BURST  # one instructio
 
 
 def write_bursts(sequencer, locations, entries):
-    """Writes one 128-bit entry per (bank, row, column) with legal timing."""
+    """Writes one data entry per (bank, row, column) with legal timing."""
     dram = sequencer.dram
     program = sequencer.program()
     for bank, row, column in locations:

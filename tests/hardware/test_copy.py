@@ -3,13 +3,12 @@ import random
 import pytest
 
 from rowbit.operations.copy import copy_row
-from rowbit.sequencer import LANES
 
 pytestmark = pytest.mark.hardware
 
 
 def row_words(sequencer):
-    return LANES * sequencer.dram.columns // sequencer.dram.burst_length
+    return sequencer.lanes * sequencer.dram.columns // sequencer.dram.burst_length
 
 
 def test_copy_row_overwrites_destination_with_source(board, sequencer):

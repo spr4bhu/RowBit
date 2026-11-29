@@ -2,9 +2,10 @@ import cocotb
 import pytest
 
 from rowbit.program import Command, encode_instruction
-from sequencer_bench import Bench, run_simulation
+from sequencer_bench import DATA_BITS, LANES, Bench, run_simulation
 
-ENTRIES = [0x0123456789ABCDEF_FEDCBA9876543210, (1 << 128) - 2]
+# A different word in every lane, and all ones but the lowest bit.
+ENTRIES = [sum((0x01234567 + 0x11111111 * lane & 0xFFFFFFFF) << (32 * lane) for lane in range(LANES)), (1 << DATA_BITS) - 2]
 
 
 @cocotb.test()
@@ -26,6 +27,7 @@ async def write_data_follows_each_write_by_the_write_latency(dut):
         assert log[cycle + latency]["wrdata"] == entry
 
 
+@pytest.mark.parametrize("lanes", [4, 16])
 @pytest.mark.parametrize("latency", [1, 2])
-def test_write_data(latency):
-    run_simulation(__file__, {"WRITE_LATENCY": latency})
+def test_write_data(latency, lanes):
+    run_simulation(__file__, {"WRITE_LATENCY": latency, "LANES": lanes})

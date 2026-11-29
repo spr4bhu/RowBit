@@ -4,7 +4,6 @@ import pytest
 
 from rowbit.characterize.activation_latency import read_bursts, write_bursts
 from rowbit.program import Command, encode_instruction
-from rowbit.sequencer import LANES
 
 pytestmark = pytest.mark.hardware
 
@@ -13,11 +12,11 @@ def random_locations(sequencer, count=16):
     """Seed, locations and data; new each run, since DRAM keeps old runs' data."""
     seed = random.randrange(2**32)
     rng = random.Random(seed)
-    return seed, sequencer.dram.random_locations(rng, count), [rng.getrandbits(128) for _ in range(count)]
+    return seed, sequencer.dram.random_locations(rng, count), [rng.getrandbits(32 * sequencer.lanes) for _ in range(count)]
 
 
-def words_of(entry):
-    return [entry >> (32 * lane) & 0xFFFFFFFF for lane in range(LANES)]
+def words_of(entry, lanes):
+    return [entry >> (32 * lane) & 0xFFFFFFFF for lane in range(lanes)]
 
 
 def read_at_spec(sequencer, locations):
@@ -43,14 +42,14 @@ def test_sequencer_writes_are_seen_by_controller(board, sequencer):
     seed, locations, data = random_locations(sequencer)
     write_bursts(sequencer, locations, data)
     for location, expected in zip(locations, data):
-        words = board.bus.read(sequencer.controller_address(*location), length=LANES)
-        assert words == words_of(expected), f"seed {seed}, location {location}"
+        words = board.bus.read(sequencer.controller_address(*location), length=sequencer.lanes)
+        assert words == words_of(expected, sequencer.lanes), f"seed {seed}, location {location}"
 
 
 def test_sequencer_reads_what_controller_wrote(board, sequencer):
     seed, locations, data = random_locations(sequencer)
     for location, entry in zip(locations, data):
-        board.bus.write(sequencer.controller_address(*location), words_of(entry))
+        board.bus.write(sequencer.controller_address(*location), words_of(entry, sequencer.lanes))
     assert read_at_spec(sequencer, locations) == data, f"seed {seed}"
 
 
@@ -83,7 +82,7 @@ def test_back_to_back_bursts_keep_their_own_data(board, sequencer):
     bank, row, _ = locations[0]
     burst_train(sequencer, bank, row, Command.WR, data)
     columns = [sequencer.dram.burst_length * burst for burst in range(len(data))]
-    written = [board.bus.read(sequencer.controller_address(bank, row, column), length=LANES)
+    written = [board.bus.read(sequencer.controller_address(bank, row, column), length=sequencer.lanes)
                for column in columns]
-    assert written == [words_of(entry) for entry in data], f"seed {seed}"
+    assert written == [words_of(entry, sequencer.lanes) for entry in data], f"seed {seed}"
     assert burst_train(sequencer, bank, row, Command.RD) == data, f"seed {seed}"

@@ -7,11 +7,10 @@ from litex.soc.interconnect import wishbone
 from litedram.common import burst_lengths
 
 from rowbit.program import ADDRESS_BITS, BANKS, PROGRAM_DEPTH, READ_DEPTH, SLOTS, WRITE_DEPTH
-from rowbit.sequencer import LANES, REGION_SHIFT
+from rowbit.sequencer import region_shift
 
 RTL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "rtl")
 BUS_ORIGIN = 0x90000000  # uncached IO region, so the CPU sees it directly
-BUS_SIZE = 4 * (4 << REGION_SHIFT)  # 4 regions of 32-bit words
 DRAIN_CYCLES = 16
 DRAM_TIMINGS = ("tRCD", "tRP", "tRAS", "tWR", "tRTP")  # exported in tCK for the host
 
@@ -26,7 +25,10 @@ class DRAMSequencer(Module):
         controller = sdram.dfii.slave.phases[0]
         # The host encodes programs and data with these widths.
         assert len(dfi[0].address) == ADDRESS_BITS and 2 ** len(dfi[0].bank) == BANKS
-        assert len(dfi[0].wrdata) * SLOTS == 32 * LANES
+        lanes = len(dfi[0].wrdata) * SLOTS // 32
+        assert lanes >= 4 and lanes & (lanes - 1) == 0 and 32 * lanes == len(dfi[0].wrdata) * SLOTS
+        self.lanes = lanes
+        self.bus_size = 4 * (4 << region_shift(lanes))  # 4 regions of 32-bit words
 
         def per_phase(name):
             return Cat(*(getattr(phase, name) for phase in dfi))
@@ -37,6 +39,7 @@ class DRAMSequencer(Module):
             p_PROGRAM_DEPTH=PROGRAM_DEPTH,
             p_WRITE_DEPTH=WRITE_DEPTH,
             p_READ_DEPTH=READ_DEPTH,
+            p_LANES=lanes,
             p_WRITE_LATENCY=phy.write_latency,
             p_DRAIN_CYCLES=DRAIN_CYCLES,
             p_REFRESH_RECOVERY_CYCLES=sdram.controller.settings.timing.tRFC,
@@ -78,5 +81,6 @@ def add_dram_constants(soc, module):
 
 def add_sequencer(soc):
     soc.submodules.sequencer = sequencer = DRAMSequencer(soc.platform, soc.sdram)
-    soc.bus.add_slave("sequencer", sequencer.bus, SoCRegion(origin=BUS_ORIGIN, size=BUS_SIZE, cached=False))
+    soc.bus.add_slave("sequencer", sequencer.bus, SoCRegion(origin=BUS_ORIGIN, size=sequencer.bus_size, cached=False))
+    soc.add_constant("SEQUENCER_LANES", sequencer.lanes)  # the host sizes data entries and bus regions from it
     add_dram_constants(soc, soc.dram_module)

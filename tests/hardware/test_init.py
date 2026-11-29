@@ -4,7 +4,6 @@ import pytest
 
 from rowbit.characterize.subarrays import blocks_inside_subarrays, known_starts
 from rowbit.operations.copy import init_rows
-from rowbit.sequencer import LANES
 
 pytestmark = pytest.mark.hardware
 
@@ -16,7 +15,7 @@ def test_init_rows_sets_every_row_to_the_pattern(board, sequencer, pattern_word)
     seed = random.randrange(2**32)
     rng = random.Random(seed)
     dram, bus = sequencer.dram, board.bus
-    words = LANES * dram.columns // dram.burst_length
+    words = sequencer.lanes * dram.columns // dram.burst_length
     bank = rng.randrange(dram.banks)
     first = rng.choice(blocks_inside_subarrays(known_starts(board.serial, dram)[bank], dram.rows, BLOCK_ROWS))
     pattern_row = first + rng.randrange(BLOCK_ROWS)

@@ -6,7 +6,7 @@ import random
 from rowbit.board import ROOT, Board
 from rowbit.characterize.activation_latency import BURSTS_PER_PROGRAM, read_bursts, write_bursts
 from rowbit.operations.copy import copy_rows
-from rowbit.sequencer import LANES, Sequencer
+from rowbit.sequencer import Sequencer
 
 SUBARRAY_ROWS = 512  # measured on this chip; repaired rows add extra starts
 MAP_DIRECTORY = os.path.join(ROOT, "results")
@@ -18,7 +18,7 @@ def subarray_starts(sequencer, bank, rows, rng):
     starts = []
     # A failed copy into a repaired row corrupts its pair partner, so one parity per pass.
     for parity in (0, 1):
-        entries = {row: rng.getrandbits(32 * LANES) for row in rows}
+        entries = {row: rng.getrandbits(32 * sequencer.lanes) for row in rows}
         write_first_bursts(sequencer, bank, rows, list(entries.values()))
         destinations = [row for row in rows[1:] if row % 2 == parity]
         copy_rows(sequencer, bank, [(row - 1, row) for row in destinations])

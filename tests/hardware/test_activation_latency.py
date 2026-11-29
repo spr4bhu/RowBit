@@ -12,9 +12,9 @@ def read_errors(sequencer, activate_to_read, count=256):
     seed = random.randrange(2**32)
     rng = random.Random(seed)
     locations = sequencer.dram.random_locations(rng, count)
-    entries = [rng.getrandbits(128) for _ in locations]
+    entries = [rng.getrandbits(32 * sequencer.lanes) for _ in locations]
     write_bursts(sequencer, locations, entries)
-    return seed, bit_errors(read_bursts(sequencer, locations, activate_to_read), entries), 128 * count
+    return seed, bit_errors(read_bursts(sequencer, locations, activate_to_read), entries), 32 * sequencer.lanes * count
 
 
 def test_read_one_tck_after_activate_returns_errors(sequencer):

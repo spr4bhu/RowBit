@@ -7,9 +7,12 @@ from cocotb_tools.runner import get_runner, get_results
 
 from rowbit.program import (ADDRESS_BITS, BANKS, PROGRAM_DEPTH, READ_DEPTH, SLOTS, WORDS_PER_INSTRUCTION, WRITE_DEPTH,
                             Command)
-from rowbit.sequencer import LANES, REGION_SHIFT
+from rowbit.sequencer import region_shift
 
 ROOT = os.environ["ROWBIT_ROOT"]
+DEFAULT_LANES = 4
+LANES = int(os.environ.get("SIM_LANES", DEFAULT_LANES))  # run_simulation sets it for the simulator process
+DATA_BITS = 32 * LANES
 RTL = [os.path.join(ROOT, "rtl", name) for name in ("dram_sequencer.v", "simple_dual_port_ram.v")]
 PINS_TO_COMMAND = {0b0011: "ACT", 0b0010: "PRE", 0b0101: "RD", 0b0100: "WR", 0b0001: "REF", 0b0110: "ZQCS"}
 REGISTERS, PROGRAM, WRITE_DATA, READ_DATA = range(4)
@@ -23,19 +26,20 @@ def run_simulation(test_file, parameters=None):
     """Builds the sequencer with Icarus and runs the cocotb tests in `test_file`; fails on any failed test."""
     name = os.path.splitext(os.path.basename(test_file))[0]
     suffix = "".join(f"_{key}{value}" for key, value in sorted((parameters or {}).items()))
-    parameters = {**SHARED_PARAMETERS, **(parameters or {})}
+    parameters = {**SHARED_PARAMETERS, "LANES": DEFAULT_LANES, **(parameters or {})}
     build_dir = os.path.join(ROOT, "build", "rtl-sim", name + suffix)
     runner = get_runner("icarus")
     runner.build(sources=RTL, hdl_toplevel="dram_sequencer", parameters=parameters, build_dir=build_dir,
                  always=True, timescale=("1ns", "1ps"))
     results = runner.test(test_module=name, hdl_toplevel="dram_sequencer", build_dir=build_dir,
-                          test_dir=os.path.dirname(test_file))
+                          test_dir=os.path.dirname(test_file), extra_env={"SIM_LANES": str(parameters["LANES"])})
     total, failed = get_results(results)
     assert total > 0 and failed == 0, f"{failed} of {total} cocotb tests failed, see {build_dir}"
 
 
 def bus_address(region, entry=0, lane=0):
-    return (region << REGION_SHIFT) | (entry << 2) | lane
+    lane_bits = 2 if region in (REGISTERS, PROGRAM) else (LANES - 1).bit_length()  # instruction words, or data lanes
+    return (region << region_shift(LANES)) | (entry << lane_bits) | lane
 
 
 class Bench:

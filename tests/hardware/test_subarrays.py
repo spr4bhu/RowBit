@@ -4,7 +4,6 @@ import pytest
 
 from rowbit.characterize.subarrays import SUBARRAY_ROWS, subarray_starts
 from rowbit.operations.copy import copy_row
-from rowbit.sequencer import LANES
 
 pytestmark = pytest.mark.hardware
 
@@ -23,7 +22,7 @@ def measured(sequencer):
 
 def copies(board, sequencer, rng, bank, source, destination):
     """True if `destination` ends up with `source`'s data, checked over the whole row."""
-    words = LANES * sequencer.dram.columns // sequencer.dram.burst_length
+    words = sequencer.lanes * sequencer.dram.columns // sequencer.dram.burst_length
     data = [rng.getrandbits(32) for _ in range(words)]
     board.bus.write(sequencer.controller_address(bank, source), data)
     board.bus.write(sequencer.controller_address(bank, destination), [word ^ 0xFFFFFFFF for word in data])
