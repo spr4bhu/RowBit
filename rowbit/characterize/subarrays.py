@@ -1,4 +1,5 @@
 # Subarray map: row r starts a subarray where copying r-1 onto r fails.
+import itertools
 import json
 import os
 import random
@@ -8,8 +9,18 @@ from rowbit.characterize.activation_latency import BURSTS_PER_PROGRAM, read_burs
 from rowbit.operations.copy import copy_rows
 from rowbit.sequencer import Sequencer
 
-SUBARRAY_ROWS = 512  # measured on this chip; repaired rows add extra starts
+SUBARRAY_SIZES = [int(size) for size in os.environ["ROWBIT_SUBARRAY_SIZES"].split()]  # per board, repeating; repaired rows add extra starts
 MAP_DIRECTORY = os.path.join(ROOT, "results")
+
+
+def layout_starts(rows):
+    """Starts of the board's regular subarray layout in a bank of `rows` rows (the first subarray starts at row 0)."""
+    starts, row = [], 0
+    for size in itertools.cycle(SUBARRAY_SIZES):
+        row += size
+        if row >= rows:
+            return starts
+        starts.append(row)
 
 
 def subarray_starts(sequencer, bank, rows, rng):
@@ -53,10 +64,10 @@ def load_map(serial, directory=MAP_DIRECTORY):
 
 
 def known_starts(serial, dram, directory=MAP_DIRECTORY):
-    """Starts per bank from this board's saved map, else the plain grid."""
+    """Starts per bank from this board's saved map, else its regular layout."""
     starts = load_map(serial, directory)
     if starts is None:
-        return [list(range(SUBARRAY_ROWS, dram.rows, SUBARRAY_ROWS)) for _ in range(dram.banks)]
+        return [layout_starts(dram.rows) for _ in range(dram.banks)]
     if len(starts) != dram.banks or any(row >= dram.rows for bank in starts for row in bank):
         raise ValueError(f"{map_path(serial, directory)} doesn't fit {dram.banks} banks of {dram.rows} rows")
     return starts
@@ -89,14 +100,17 @@ def main():
     board.connect()
     try:
         board.read_console("litex> ")
-        starts = measure_map(Sequencer(board.bus), random.Random(seed))
+        sequencer = Sequencer(board.bus)
+        starts = measure_map(sequencer, random.Random(seed))
     finally:
         board.close()
     save_map(board.serial, starts, seed)
     print(f"saved {map_path(board.serial)} (seed {seed})")
+    regular = layout_starts(sequencer.dram.rows)
     for bank, bank_starts in enumerate(starts):
-        off_grid = [row for row in bank_starts if row % SUBARRAY_ROWS]
-        print(f"bank {bank}: {len(bank_starts)} starts; off the {SUBARRAY_ROWS}-row grid: {off_grid or 'none'}")
+        extra = [row for row in bank_starts if row not in regular]
+        missing = [row for row in regular if row not in bank_starts]
+        print(f"bank {bank}: {len(bank_starts)} starts; not in the layout: {extra or 'none'}; layout starts not found: {missing or 'none'}")
 
 
 if __name__ == "__main__":

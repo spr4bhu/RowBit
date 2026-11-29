@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from rowbit.characterize.subarrays import SUBARRAY_ROWS, subarray_starts
+from rowbit.characterize.subarrays import layout_starts, subarray_starts
 from rowbit.operations.copy import copy_row
 
 pytestmark = pytest.mark.hardware
@@ -10,13 +10,14 @@ pytestmark = pytest.mark.hardware
 
 @pytest.fixture(scope="module")
 def measured(sequencer):
-    """Subarray starts in two subarrays' worth of rows of a random bank, across two boundaries."""
+    """Subarray starts of a random bank from the middle of one subarray to the middle of the one two further on, across two boundaries."""
     seed = random.randrange(2**32)
     rng = random.Random(seed)
     dram = sequencer.dram
     bank = rng.randrange(dram.banks)
-    first = SUBARRAY_ROWS * rng.randrange(1, dram.rows // SUBARRAY_ROWS - 1) - SUBARRAY_ROWS // 2
-    rows = range(first, first + 2 * SUBARRAY_ROWS)
+    layout = layout_starts(dram.rows)
+    index = rng.randrange(1, len(layout) - 2)
+    rows = range((layout[index - 1] + layout[index]) // 2, (layout[index + 1] + layout[index + 2]) // 2)
     return seed, rng, bank, rows, subarray_starts(sequencer, bank, rows, rng)
 
 
@@ -30,9 +31,9 @@ def copies(board, sequencer, rng, bank, source, destination):
     return board.bus.read(sequencer.controller_address(bank, destination), length=words) == data
 
 
-def test_every_subarray_boundary_is_found(measured):
+def test_every_subarray_boundary_is_found(sequencer, measured):
     seed, _, bank, rows, starts = measured
-    boundaries = [row for row in rows[1:] if row % SUBARRAY_ROWS == 0]
+    boundaries = [row for row in layout_starts(sequencer.dram.rows) if row in rows[1:]]
     assert set(boundaries) <= set(starts), f"seed {seed}, bank {bank}, starts {starts}"
 
 

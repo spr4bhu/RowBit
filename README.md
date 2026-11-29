@@ -9,6 +9,7 @@ data to the CPU.
 |---|---|---|
 | DRAM | Micron MT41K128M16 DDR3L, 256 MB | Micron MT8JTF12864 DDR3 SO-DIMM, 1 GB |
 | Banks × rows | 8 × 16384 | 8 × 16384 |
+| Subarrays | 512 rows | 416 rows, every fifth 384 |
 | System clock | 87.5 MHz, DDR3-700 (one command step = 2.86 ns) | 100 MHz, DDR3-800 (one command step = 2.5 ns) |
 | Host link | USB-UART at 1 Mbaud | USB-UART at 921600 baud |
 
