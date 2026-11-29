@@ -5,12 +5,12 @@ data to the CPU.
 
 ## Hardware
 
-| Item | Value |
-|---|---|
-| Board | Digilent Arty A7-35T |
-| DRAM | Micron MT41K128M16 DDR3L, 256 MB, 8 banks × 16384 rows |
-| Clock | 87.5 MHz system clock, DDR3-700 (one command step = 2.86 ns) |
-| Host link | USB-UART at 1 Mbaud |
+| Item | Arty A7-35T (`arty`) | Xilinx KC705 (`kintex`) |
+|---|---|---|
+| DRAM | Micron MT41K128M16 DDR3L, 256 MB | Micron MT8JTF12864 DDR3 SO-DIMM, 1 GB |
+| Banks × rows | 8 × 16384 | 8 × 16384 |
+| System clock | 87.5 MHz, DDR3-700 (one command step = 2.86 ns) | 100 MHz, DDR3-800 (one command step = 2.5 ns) |
+| Host link | USB-UART at 1 Mbaud | USB-UART at 921600 baud |
 
 ## Installation
 
