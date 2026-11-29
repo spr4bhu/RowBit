@@ -4,10 +4,9 @@ import os
 import random
 
 from rowbit.board import Board
-from rowbit.characterize.subarrays import (MAP_DIRECTORY, SUBARRAY_ROWS, blocks_inside_subarrays, known_starts,
-                                           read_first_bursts, write_first_bursts)
+from rowbit.characterize.subarrays import MAP_DIRECTORY, known_starts, read_first_bursts, write_first_bursts
 from rowbit.program import Command
-from rowbit.sequencer import LANES, Sequencer
+from rowbit.sequencer import Sequencer
 
 
 def add_activate_precharge_activate(program, dram, bank, first, second, t1, t2):
@@ -20,6 +19,12 @@ def add_activate_precharge_activate(program, dram, bank, first, second, t1, t2):
     program.wait(dram.activate_to_precharge - 1)
     program.command(Command.PRE, bank)
     program.wait(dram.precharge_to_activate - 1)
+
+
+def pick_subarray(starts, bank_rows, rng, minimum=64):
+    """Rows of a random subarray: the span between consecutive starts, skipping the 2-row pieces repaired rows leave."""
+    edges = [0] + list(starts) + [bank_rows]
+    return rng.choice([range(low, high) for low, high in zip(edges, edges[1:]) if high - low >= minimum])
 
 
 def classify(before, after, first, second):
@@ -39,7 +44,7 @@ def sweep(sequencer, bank, rows, first, second, t1s, t2s, rng):
     outcomes = {}
     for t1 in t1s:
         for t2 in t2s:
-            before = {row: rng.getrandbits(32 * LANES) for row in rows}
+            before = {row: rng.getrandbits(32 * sequencer.lanes) for row in rows}
             write_first_bursts(sequencer, bank, rows, list(before.values()))
             program = sequencer.program()
             add_activate_precharge_activate(program, sequencer.dram, bank, first, second, t1, t2)
@@ -60,9 +65,7 @@ def main():
         sequencer = Sequencer(board.bus)
         dram = sequencer.dram
         bank = rng.randrange(dram.banks)
-        first_row = rng.choice(blocks_inside_subarrays(known_starts(board.serial, dram)[bank], dram.rows,
-                                                       SUBARRAY_ROWS))
-        rows = range(first_row, first_row + SUBARRAY_ROWS)
+        rows = pick_subarray(known_starts(board.serial, dram)[bank], dram.rows, rng)
         first, second = rng.sample(rows, 2)
         t1s = range(1, dram.activate_to_precharge + 1)
         t2s = range(1, dram.precharge_to_activate + 1)
