@@ -9,8 +9,8 @@ from rowbit.sequencer import Sequencer
 @pytest.fixture(scope="session")
 def board():
     """Programs the SoC, connects, and waits until the BIOS has initialised DRAM."""
-    if not os.environ.get("ARTY_UART"):
-        pytest.skip("Arty not connected")
+    if not os.environ.get("ROWBIT_UART"):
+        pytest.skip(f"{os.environ['ROWBIT_BOARD']} not connected")
     board = Board()
     board.program()
     board.connect()

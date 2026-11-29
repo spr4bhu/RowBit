@@ -8,4 +8,4 @@ include = ["rowbit*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["hardware: needs the Arty connected"]
+markers = ["hardware: needs the board connected"]

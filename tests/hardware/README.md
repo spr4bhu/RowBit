@@ -1,8 +1,8 @@
 # Hardware tests
 
-The real DRAM chip. Needs the Arty connected and the bitstream built: `python3 -m pytest tests/hardware`
+The real DRAM chip. Needs the board connected (`ROWBIT_BOARD`, default `arty`) and the bitstream built: `python3 -m pytest tests/hardware`
 
-The tests program the board themselves and skip if no Arty is connected.
+The tests program the board themselves and skip if the board is not connected.
 
 | File | What it checks |
 |---|---|

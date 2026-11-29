@@ -52,8 +52,3 @@ PRJXRAY_DB_COMMIT="a90f27c1caefee5276f47440f4c730b50519a86f"
 # nextpnr-himbaechel with the xilinx uarch (successor of the archived nextpnr-xilinx)
 NEXTPNR_REPO="https://github.com/openXC7/nextpnr.git"
 NEXTPNR_COMMIT="42d06c5ff00aa04fd06f414b8e0e1ef3673c3a33"
-
-# Arty's xc7a35ticsg324-1L is the same die
-ROWBIT_PART="xc7a35tcsg324-1"
-ROWBIT_FAMILY="artix7"
-ROWBIT_DIE="xc7a50t"  # prjxray's fabric for the 35T; the nextpnr chipdb is built for it

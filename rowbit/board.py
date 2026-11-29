@@ -8,31 +8,32 @@ from litex import RemoteClient
 from serial.tools import list_ports
 
 ROOT = os.environ["ROWBIT_ROOT"]
-BITSTREAM = os.path.join(ROOT, "build", "soc", "gateware", "digilent_arty.bit")
-CSR_CSV = os.path.join(ROOT, "build", "soc", "csr.csv")
+BUILD_DIR = os.environ["ROWBIT_BUILD_DIR"]
+BITSTREAM = os.path.join(BUILD_DIR, "gateware", os.environ["ROWBIT_BUILD_NAME"] + ".bit")
+CSR_CSV = os.path.join(BUILD_DIR, "csr.csv")
 SERVER_PORT = 1234
 BUS_TIMEOUT = 30  # seconds; a read is answered only after every queued write has crossed the UART
 ANSI_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 
 
 class Board:
-    """The Arty over UARTBone: program it, reach its bus, read its BIOS console."""
+    """The board over UARTBone: program it, reach its bus, read its BIOS console."""
 
     def __init__(self, uart=None):
-        self.uart = uart or os.environ["ARTY_UART"]
+        self.uart = uart or os.environ["ROWBIT_UART"]
         self.server = None
         self.bus = None
 
     @property
     def serial(self):
         """The USB serial number of the board's FTDI chip: names this board's measured files."""
-        port = next((port for port in list_ports.comports() if port.device == self.uart), None)
+        port = next((port for port in list_ports.comports() if os.path.realpath(port.device) == os.path.realpath(self.uart)), None)
         if port is None or not port.serial_number:
             raise RuntimeError(f"no USB serial number for {self.uart}")
         return port.serial_number
 
     def program(self, bitstream=BITSTREAM):
-        subprocess.run(["openFPGALoader", "-b", "arty_a7_35t", bitstream], check=True,
+        subprocess.run(["openFPGALoader", *os.environ["ROWBIT_PROGRAMMER_ARGS"].split(), bitstream], check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def connect(self):

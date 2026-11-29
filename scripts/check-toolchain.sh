@@ -3,6 +3,7 @@
 set -uo pipefail
 repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
 . "$repo_dir/scripts/toolchain-versions.sh"
+. "$repo_dir/scripts/${ROWBIT_BOARD:-arty}/board.sh"
 nextpnr_dir="$ROWBIT_TOOLS_DIR/nextpnr"
 prjxray_db_dir="$ROWBIT_TOOLS_DIR/prjxray-db-$PRJXRAY_DB_COMMIT"
 failed=0

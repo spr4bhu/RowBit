@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # Arty A7-35T SoC: LiteDRAM DDR3, VexRiscv BIOS (calibrates DRAM at boot), UARTBone for the host, DRAM sequencer.
-# Writes the netlist sources and constraints; scripts/build-soc.sh runs synthesis, place and route.
+# Writes the netlist sources and constraints; scripts/build-soc.sh runs synthesis, place and route (python3 -m soc.arty.soc).
 import argparse
 import os
 
 from litex.soc.integration.builder import Builder
 from litex_boards.targets.digilent_arty import BaseSoC
 
-from sequencer import add_sequencer
+from soc.sequencer import add_sequencer
 
 SYS_CLK_FREQ = 87.5e6  # 2 tCK PRE->ACT = 5.71 ns, inside the RowClone window; 75 and 100 MHz steps both miss it
 UART_BAUDRATE = 1_000_000  # exact on the FT2232H (12 MHz / 12)
@@ -38,7 +38,7 @@ def build_soc():
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output-dir", default=os.path.join(os.environ["ROWBIT_ROOT"], "build", "soc"))
+    parser.add_argument("--output-dir", default=os.environ["ROWBIT_BUILD_DIR"])
     args = parser.parse_args()
     Builder(build_soc(), output_dir=args.output_dir, csr_csv=os.path.join(args.output_dir, "csr.csv")).build(run=False)
 

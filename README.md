@@ -22,12 +22,14 @@ scripts/check-toolchain.sh   # every line should say ok
 source env.sh                # once per shell
 ```
 
-Plug the Arty in over USB; `env.sh` finds its UART (override with `ARTY_UART=/dev/cu.usbserial-...`).
+Plug the board in over USB; `env.sh` finds its UART (override with `ROWBIT_UART=...`). `ROWBIT_BOARD` picks the board
+(`arty` or `kintex`, default `arty`) before `source env.sh`. A board's own files live in `rtl/<board>/`,
+`soc/<board>/` and `scripts/<board>/`; everything else is shared.
 
 ## Build and run
 
 ```sh
-scripts/build-soc.sh         # bitstream into build/soc
+scripts/build-soc.sh         # bitstream into build/<board>
 scripts/program-board.sh     # load it onto the FPGA
 scripts/map-subarrays.sh     # once per board: maps its subarrays into results/
 ```

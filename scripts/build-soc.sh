@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Builds <output dir, default build/soc>/gateware/digilent_arty.bit. Fails if any clock misses timing.
+# Builds <output dir, default build/<board>>/gateware/<build name>.bit. Fails if any clock misses timing.
 set -euo pipefail
 . "$(cd "$(dirname "$0")/.." && pwd)/env.sh"
-output_dir="${1:-$ROWBIT_ROOT/build/soc}"
+output_dir="${1:-$ROWBIT_BUILD_DIR}"
 mkdir -p "$output_dir"
 output_dir="$(cd "$output_dir" && pwd)"  # absolute: the tools run inside gateware/
 build_log="$output_dir.log"
-name=digilent_arty  # LiteX's build name: the platform's name
+name="$ROWBIT_BUILD_NAME"
 
 fail() { tail -20 "$build_log"; echo "build failed, see $build_log"; exit 1; }
 
 # LiteX only generates the sources; it can't drive nextpnr-himbaechel.
-python3 "$ROWBIT_ROOT/soc/arty_soc.py" --output-dir "$output_dir" >"$build_log" 2>&1 || fail
+(cd "$ROWBIT_ROOT" && python3 -m "$ROWBIT_SOC" --output-dir "$output_dir") >"$build_log" 2>&1 || fail
 cd "$output_dir/gateware"
 db="$PRJXRAY_DB_DIR/$ROWBIT_FAMILY"
 yosys -l "$name.rpt" "$name.ys" >>"$build_log" 2>&1 || fail

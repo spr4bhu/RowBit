@@ -1,9 +1,10 @@
 # Usage: source env.sh  (works from bash and zsh)
 export ROWBIT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")" && pwd)"
 . "$ROWBIT_ROOT/scripts/toolchain-versions.sh"
-export ROWBIT_PART
-
-export ROWBIT_FAMILY
+export ROWBIT_BOARD="${ROWBIT_BOARD:-arty}"  # arty or kintex
+. "$ROWBIT_ROOT/scripts/$ROWBIT_BOARD/board.sh"
+export ROWBIT_PART ROWBIT_FAMILY ROWBIT_DIE ROWBIT_SOC ROWBIT_BUILD_NAME ROWBIT_PROGRAMMER_ARGS
+export ROWBIT_BUILD_DIR="$ROWBIT_ROOT/build/$ROWBIT_BOARD"
 export PRJXRAY_DB_DIR="$ROWBIT_TOOLS_DIR/prjxray-db-$PRJXRAY_DB_COMMIT"
 if [ "$(uname -s)" = Darwin ]; then
   export PRJXRAY_BIN="$HOME/.nix-profile/bin"
@@ -19,7 +20,6 @@ unset tool_dirs
 export LITEX_ENV_CC_TRIPLE="${RISCV_GCC%-gcc}"
 # Hide fasm's harmless "slow parser" warning.
 export PYTHONWARNINGS="ignore::RuntimeWarning"
-# The Arty's UART is the second FTDI port.
-export ARTY_UART="${ARTY_UART:-$(ls /dev/cu.usbserial-*1 2>/dev/null | head -1)}"
+export ROWBIT_UART="${ROWBIT_UART:-$(rowbit_find_uart | head -1)}"
 
 . "$ROWBIT_ROOT/.venv/bin/activate"
