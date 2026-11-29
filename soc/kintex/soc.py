@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# KC705 SoC: LiteDRAM DDR3, VexRiscv BIOS (calibrates DRAM at boot), UARTBone for the host.
+# KC705 SoC: LiteDRAM DDR3, VexRiscv BIOS (calibrates DRAM at boot), UARTBone for the host, DRAM sequencer.
 # Writes the netlist sources and constraints; scripts/build-soc.sh runs synthesis, place and route (python3 -m soc.kintex.soc).
 import argparse
 import os
@@ -13,6 +13,8 @@ from litex.soc.integration.soc_core import SoCCore
 from litedram.modules import MT8JTF12864
 from litedram.phy import s7ddrphy
 from litex_boards.platforms import xilinx_kc705
+
+from soc.sequencer import add_sequencer
 
 SYS_CLK_FREQ = 100e6  # DDR3-800, 2.5 ns command step; LiteX's 125 MHz default misses timing by a few % at times
 UART_BAUDRATE = 921_600  # the board's CP2103 echoes 256/256 bytes at this rate, only half at 1 Mbaud
@@ -61,7 +63,8 @@ class KintexSoC(SoCCore):
         self.crg = _CRG(platform, sys_clk_freq)
         SoCCore.__init__(self, platform, sys_clk_freq, ident="RowBit on KC705", **kwargs)
         self.ddrphy = s7ddrphy.K7DDRPHY(platform.request("ddram"), memtype="DDR3", nphases=4, sys_clk_freq=sys_clk_freq)
-        self.add_sdram("sdram", phy=self.ddrphy, module=MT8JTF12864(sys_clk_freq, "1:4"),
+        self.dram_module = MT8JTF12864(sys_clk_freq, "1:4")  # kept so its timings can be exported
+        self.add_sdram("sdram", phy=self.ddrphy, module=self.dram_module,
                        l2_cache_size=0)  # no write-back cache in front of DRAM, so the bus sees what the sequencer wrote
 
 
@@ -74,6 +77,7 @@ def build_soc():
         integrated_rom_size=0x20000,  # LiteX's default size, holds the BIOS
     )
     soc.add_constant("UART_BAUDRATE", UART_BAUDRATE)  # the host reads it from csr.csv
+    add_sequencer(soc)
     return soc
 
 
