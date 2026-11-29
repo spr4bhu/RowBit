@@ -12,11 +12,13 @@ def board():
     if not os.environ.get("ROWBIT_UART"):
         pytest.skip(f"{os.environ['ROWBIT_BOARD']} not connected")
     board = Board()
-    board.program()
-    board.connect()
-    board.boot_log = board.read_console("litex> ")
-    yield board
-    board.close()
+    try:
+        board.program()
+        board.connect()
+        board.boot_log = board.read_console("litex> ")
+        yield board
+    finally:
+        board.close()  # also when setup fails, so no litex_server is left holding the port
 
 
 @pytest.fixture(scope="session")
