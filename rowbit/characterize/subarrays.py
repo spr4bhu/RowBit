@@ -5,7 +5,7 @@ import os
 import random
 
 from rowbit.board import ROOT, Board
-from rowbit.characterize.activation_latency import BURSTS_PER_PROGRAM, read_bursts, write_bursts
+from rowbit.bursts import BURSTS_PER_PROGRAM, read_bursts, write_bursts
 from rowbit.operations.copy import copy_rows
 from rowbit.sequencer import Sequencer
 

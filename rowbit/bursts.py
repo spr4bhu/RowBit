@@ -1,4 +1,4 @@
-# Reads with a chosen ACT->RD gap (tRCD), to find where the chip stops returning stored data.
+# Writes and reads single DRAM bursts at chosen locations through the sequencer.
 from rowbit.program import PROGRAM_DEPTH, SLOTS, Command
 
 COMMANDS_PER_BURST = 3  # ACT, RD or WR, PRE
@@ -35,7 +35,3 @@ def read_bursts(sequencer, locations, activate_to_read):
         program.command(Command.PRE, bank)
         program.wait(dram.precharge_to_activate - 1)
     return sequencer.run(program.instructions())
-
-
-def bit_errors(read, expected):
-    return sum(bin(got ^ want).count("1") for got, want in zip(read, expected, strict=True))

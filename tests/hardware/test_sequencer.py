@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from rowbit.characterize.activation_latency import read_bursts, write_bursts
+from rowbit.bursts import read_bursts, write_bursts
 from rowbit.program import Command, encode_instruction
 
 pytestmark = pytest.mark.hardware

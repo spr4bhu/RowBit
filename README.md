@@ -40,12 +40,9 @@ See [scripts/README.md](scripts/README.md) for what each script does.
 ## Tests
 
 ```sh
-python3 -m pytest tests/rtl tests/host   # no board needed
-python3 -m pytest tests/hardware         # on the board; build the bitstream first
+python3 -m pytest tests/rtl        # no board needed
+python3 -m pytest tests/hardware   # on the board; build the bitstream first
 ```
-
-Each folder's README lists its tests: [rtl](tests/rtl/README.md), [host](tests/host/README.md),
-[installer](tests/installer/README.md), [hardware](tests/hardware/README.md).
 
 ## References
 
