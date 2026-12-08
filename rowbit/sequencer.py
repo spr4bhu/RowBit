@@ -31,8 +31,17 @@ class Sequencer:
         close_delay = max(self.dram.write_to_precharge, self.dram.activate_to_precharge)
         return Program(self.read_phase, self.write_phase, close_delay)
 
+    @property
+    def controller_rows(self):
+        """Rows reachable through the CPU's main_ram window (may be smaller than dram.rows)."""
+        dram = self.dram
+        burst_bits = dram.column_bits - (dram.burst_length - 1).bit_length()
+        return min(dram.rows, self.bus.mems.main_ram.size // (4 * self.lanes * (1 << (dram.bank_bits + burst_bits))))
+
     def controller_address(self, bank, row, column=0):
         """Where the controller's ROW_BANK_COL mapping puts this burst on the bus (one entry per burst)."""
+        if not 0 <= row < self.controller_rows:
+            raise ValueError(f"row {row} outside controller window (0..{self.controller_rows - 1})")
         dram = self.dram
         burst_bits = dram.column_bits - (dram.burst_length - 1).bit_length()
         burst = row << (dram.bank_bits + burst_bits) | bank << burst_bits | column // dram.burst_length

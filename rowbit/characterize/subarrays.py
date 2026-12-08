@@ -45,7 +45,9 @@ def measure_map(sequencer, rng):
 
 
 def map_path(serial, directory=MAP_DIRECTORY):
-    return os.path.join(directory, f"subarrays-{serial}.json")
+    module = os.environ.get("ROWBIT_MODULE", "")
+    suffix = f"-{module}" if module else ""
+    return os.path.join(directory, f"subarrays-{serial}{suffix}.json")
 
 
 def save_map(serial, starts, seed, directory=MAP_DIRECTORY):

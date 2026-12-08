@@ -5,12 +5,13 @@ import argparse
 import os
 
 from migen import ClockDomain, Signal
-from litex.build.generic_platform import IOStandard, Subsignal
+from litex.build.generic_platform import IOStandard, Pins, Subsignal
 from litex.gen import LiteXModule
+from litex.soc.cores.bitbang import I2CMaster
 from litex.soc.cores.clock import S7IDELAYCTRL, S7MMCM
 from litex.soc.integration.builder import Builder
 from litex.soc.integration.soc_core import SoCCore
-from litedram.modules import MT8JTF12864
+from litedram.modules import DDR3Module, MT8JTF12864, _SpeedgradeTimings, _TechnologyTimings
 from litedram.phy import s7ddrphy
 from litex_boards.platforms import xilinx_kc705
 
@@ -18,6 +19,36 @@ from soc.sequencer import add_sequencer
 
 SYS_CLK_FREQ = 100e6  # DDR3-800, 2.5 ns command step; LiteX's 125 MHz default misses timing by a few % at times
 UART_BAUDRATE = 921_600  # the board's CP2103 echoes 256/256 bytes at this rate, only half at 1 Mbaud
+DRAM_CPU_WINDOW = 0x40000000  # 1 GiB max so main_ram (0x40000000) never overlaps I/O (0x80000000)
+
+
+class DDR3_4GB(DDR3Module):
+    # Conservative 4 GB DDR3-1333/1600 SO-DIMM definition (16 row bits, tRFC 260 ns covers 2 Gb and 4 Gb chips).
+    nbanks = 8
+    nrows  = 65536
+    ncols  = 1024
+    technology_timings = _TechnologyTimings(tREFI=64e6/8192, tWTR=(4, 7.5), tCCD=(4, None), tRRD=(4, 7.5), tZQCS=(64, 80))
+    speedgrade_timings = {
+        "1333": _SpeedgradeTimings(tRP=15, tRCD=15, tWR=15, tRFC=(None, 260), tFAW=(None, 40), tRAS=36),
+    }
+    speedgrade_timings["default"] = speedgrade_timings["1333"]
+
+
+MODULES = {
+    "": MT8JTF12864,
+    "MT8JTF12864": MT8JTF12864,
+    "4gb": DDR3_4GB,
+}
+
+# Rank 1 pins on KC705 (UG810): held inactive when using a dual-rank SO-DIMM on rank 0.
+RANK1_IO = [
+    ("ddram_rank1", 0,
+        Subsignal("cs_n", Pins("AE8")),
+        Subsignal("cke",  Pins("AE10")),
+        Subsignal("odt",  Pins("AC10")),
+        IOStandard("SSTL15"),
+    ),
+]
 
 
 class _CRG(LiteXModule):
@@ -62,9 +93,15 @@ class KintexSoC(SoCCore):
         platform.device = os.environ["ROWBIT_PART"]
         self.crg = _CRG(platform, sys_clk_freq)
         SoCCore.__init__(self, platform, sys_clk_freq, ident="RowBit on KC705", **kwargs)
+        platform.add_extension(RANK1_IO)
+        rank1 = platform.request("ddram_rank1")
+        self.comb += [rank1.cs_n.eq(1), rank1.cke.eq(0), rank1.odt.eq(0)]
+        self.i2c = I2CMaster(platform.request("i2c"))
+        self.comb += platform.request("i2c_mux_reset").eq(1)
+        module_name = os.environ.get("ROWBIT_MODULE", "")
         self.ddrphy = s7ddrphy.K7DDRPHY(platform.request("ddram"), memtype="DDR3", nphases=4, sys_clk_freq=sys_clk_freq)
-        self.dram_module = MT8JTF12864(sys_clk_freq, "1:4")  # kept so its timings can be exported
-        self.add_sdram("sdram", phy=self.ddrphy, module=self.dram_module,
+        self.dram_module = MODULES[module_name](sys_clk_freq, "1:4")  # kept so its timings can be exported
+        self.add_sdram("sdram", phy=self.ddrphy, module=self.dram_module, size=DRAM_CPU_WINDOW,
                        l2_cache_size=0)  # no write-back cache in front of DRAM, so the bus sees what the sequencer wrote
 
 

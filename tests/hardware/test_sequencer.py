@@ -9,10 +9,13 @@ pytestmark = pytest.mark.hardware
 
 
 def random_locations(sequencer, count=16):
-    """Seed, locations and data; new each run, since DRAM keeps old runs' data."""
+    """Seed, locations and data inside the CPU's DRAM window; new each run, since DRAM keeps old runs' data."""
     seed = random.randrange(2**32)
     rng = random.Random(seed)
-    return seed, sequencer.dram.random_locations(rng, count), [rng.getrandbits(32 * sequencer.lanes) for _ in range(count)]
+    dram = sequencer.dram
+    locations = [(rng.randrange(dram.banks), rng.randrange(sequencer.controller_rows), dram.burst_length * rng.randrange(dram.columns // dram.burst_length))
+                 for _ in range(count)]
+    return seed, locations, [rng.getrandbits(32 * sequencer.lanes) for _ in range(count)]
 
 
 def words_of(entry, lanes):

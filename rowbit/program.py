@@ -4,6 +4,7 @@ SLOTS = 4  # DRAM clocks per sys clock
 WORDS_PER_INSTRUCTION = 4
 BANKS = 8
 ADDRESS_BITS = 14
+MAX_ADDRESS_BITS = 18  # 24-bit slot: 3 command + 3 bank + 18 address
 PROGRAM_DEPTH = 1024
 WRITE_DEPTH = 512
 READ_DEPTH = 2048  # over PROGRAM_DEPTH, so reads need no limit: at most one per instruction
@@ -21,7 +22,7 @@ class Command(IntEnum):
 
 
 def encode_slot(command, bank=0, address=0):
-    if not 0 <= bank < BANKS or not 0 <= address < 2**ADDRESS_BITS:
+    if not 0 <= bank < BANKS or not 0 <= address < 2**MAX_ADDRESS_BITS:
         raise ValueError(f"bank {bank} or address {address:#x} out of range")
     return int(Command(command)) | (bank << 3) | (address << 6)
 

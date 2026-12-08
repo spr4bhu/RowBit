@@ -17,7 +17,7 @@ def test_copy_row_overwrites_destination_with_source(board, sequencer):
     dram, bus, words = sequencer.dram, board.bus, row_words(sequencer)
     for _ in range(8):
         # An even row and the next one: same subarray for any even-row-aligned subarray layout.
-        bank, source = rng.randrange(dram.banks), 2 * rng.randrange(dram.rows // 2)
+        bank, source = rng.randrange(dram.banks), 2 * rng.randrange(sequencer.controller_rows // 2)
         destination = source + 1
         source_data = [rng.getrandbits(32) for _ in range(words)]
         bus.write(sequencer.controller_address(bank, source), source_data)

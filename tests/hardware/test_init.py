@@ -17,7 +17,7 @@ def test_init_rows_sets_every_row_to_the_pattern(board, sequencer, pattern_word)
     dram, bus = sequencer.dram, board.bus
     words = sequencer.lanes * dram.columns // dram.burst_length
     bank = rng.randrange(dram.banks)
-    first = rng.choice(blocks_inside_subarrays(known_starts(board.serial, dram)[bank], dram.rows, BLOCK_ROWS))
+    first = rng.choice(blocks_inside_subarrays(known_starts(board.serial, dram)[bank], sequencer.controller_rows, BLOCK_ROWS))
     pattern_row = first + rng.randrange(BLOCK_ROWS)
     rows = [row for row in range(first, first + BLOCK_ROWS) if row != pattern_row]
     pattern = [pattern_word] * words

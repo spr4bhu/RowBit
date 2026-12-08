@@ -6,7 +6,7 @@ from litex.soc.integration.soc import SoCRegion
 from litex.soc.interconnect import wishbone
 from litedram.common import burst_lengths
 
-from rowbit.program import ADDRESS_BITS, BANKS, PROGRAM_DEPTH, READ_DEPTH, SLOTS, WRITE_DEPTH
+from rowbit.program import BANKS, MAX_ADDRESS_BITS, PROGRAM_DEPTH, READ_DEPTH, SLOTS, WRITE_DEPTH
 from rowbit.sequencer import region_shift
 
 RTL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "rtl")
@@ -24,7 +24,8 @@ class DRAMSequencer(Module):
         dfi = sdram.dfii.ext_dfi.phases
         controller = sdram.dfii.slave.phases[0]
         # The host encodes programs and data with these widths.
-        assert len(dfi[0].address) == ADDRESS_BITS and 2 ** len(dfi[0].bank) == BANKS
+        address_bits = len(dfi[0].address)
+        assert address_bits <= MAX_ADDRESS_BITS and 2 ** len(dfi[0].bank) == BANKS
         lanes = len(dfi[0].wrdata) * SLOTS // 32
         assert lanes >= 4 and lanes & (lanes - 1) == 0 and 32 * lanes == len(dfi[0].wrdata) * SLOTS
         self.lanes = lanes
@@ -34,7 +35,7 @@ class DRAMSequencer(Module):
             return Cat(*(getattr(phase, name) for phase in dfi))
 
         self.specials += Instance("dram_sequencer",
-            p_ADDRESS_BITS=ADDRESS_BITS,
+            p_ADDRESS_BITS=address_bits,
             p_BANK_BITS=len(dfi[0].bank),
             p_PROGRAM_DEPTH=PROGRAM_DEPTH,
             p_WRITE_DEPTH=WRITE_DEPTH,
