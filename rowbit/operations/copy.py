@@ -1,7 +1,9 @@
 # In-DRAM row copy (RowClone): ACT the source, PRE, then ACT the destination before the bitlines precharge.
+import os
+
 from rowbit.program import PROGRAM_DEPTH, Command
 
-COPY_PRECHARGE_TO_ACTIVATE = 2  # tCK; measured: 5.7 ns copies on the Arty's chip, 5.0 ns on the KC705's module, 2.5 / 7.5 / 10 ns don't
+COPY_PRECHARGE_TO_ACTIVATE = int(os.environ.get("ROWBIT_COPY_PRECHARGE_TO_ACTIVATE", 2))  # tCK, per board/module
 COMMANDS_PER_COPY = 4
 COPIES_PER_PROGRAM = (PROGRAM_DEPTH - 1) // COMMANDS_PER_COPY  # one instruction per command at most, plus PREA
 
