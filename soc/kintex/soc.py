@@ -23,9 +23,9 @@ DRAM_CPU_WINDOW = 0x40000000  # 1 GiB max so main_ram (0x40000000) never overlap
 
 
 class DDR3_4GB(DDR3Module):
-    # Conservative 4 GB DDR3-1333/1600 SO-DIMM definition (16 row bits, tRFC 260 ns covers 2 Gb and 4 Gb chips).
+    # 4 GB DDR3-1333/1600 SO-DIMM, dual rank: 15 row bits per rank (row bit 15 aliased when set to 16); tRFC 260 ns covers 2 Gb and 4 Gb chips.
     nbanks = 8
-    nrows  = 65536
+    nrows  = 32768
     ncols  = 1024
     technology_timings = _TechnologyTimings(tREFI=64e6/8192, tWTR=(4, 7.5), tCCD=(4, None), tRRD=(4, 7.5), tZQCS=(64, 80))
     speedgrade_timings = {
