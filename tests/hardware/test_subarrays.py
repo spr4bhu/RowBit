@@ -15,7 +15,7 @@ def measured(sequencer):
     rng = random.Random(seed)
     dram = sequencer.dram
     bank = rng.randrange(dram.banks)
-    layout = layout_starts(dram.rows)
+    layout = layout_starts(sequencer.controller_rows)
     index = rng.randrange(1, len(layout) - 2)
     rows = range((layout[index - 1] + layout[index]) // 2, (layout[index + 1] + layout[index + 2]) // 2)
     return seed, rng, bank, rows, subarray_starts(sequencer, bank, rows, rng)

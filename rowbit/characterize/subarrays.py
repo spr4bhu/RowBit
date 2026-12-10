@@ -27,11 +27,15 @@ def subarray_starts(sequencer, bank, rows, rng):
     """Rows of the consecutive `rows` (after the first) that a copy from the row before doesn't reach."""
     rows = list(rows)
     starts = []
-    # A failed copy into a repaired row corrupts its pair partner, so one parity per pass.
-    for parity in (0, 1):
-        entries = {row: rng.getrandbits(32 * sequencer.lanes) for row in rows}
-        write_first_bursts(sequencer, bank, rows, list(entries.values()))
-        destinations = [row for row in rows[1:] if row % 2 == parity]
+    # One destination per subarray per pass so repaired rows and multi-row glitches cannot disturb another pair.
+    stride = max(SUBARRAY_SIZES)
+    for phase in range(stride):
+        destinations = [row for row in rows[1:] if row % stride == phase]
+        if not destinations:
+            continue
+        touched = [r for row in destinations for r in (row - 1, row)]
+        entries = {row: rng.getrandbits(32 * sequencer.lanes) for row in touched}
+        write_first_bursts(sequencer, bank, touched, [entries[row] for row in touched])
         copy_rows(sequencer, bank, [(row - 1, row) for row in destinations])
         read = read_first_bursts(sequencer, bank, destinations)
         starts += [row for row, entry in zip(destinations, read) if entry != entries[row - 1]]

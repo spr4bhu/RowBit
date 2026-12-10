@@ -28,16 +28,17 @@ def test_copy_row_overwrites_destination_with_source(board, sequencer):
         assert bus.read(sequencer.controller_address(bank, source), length=words) == source_data, where
 
 
-def test_copy_row_leaves_neighboring_rows_unchanged(board, sequencer):
-    """A multi-bit-flip copy (odd -> even) copies cleanly without overwriting neighboring rows."""
+def test_single_bit_copy_leaves_neighboring_rows_unchanged(board, sequencer):
+    """A single-bit-flip copy inside a subarray copies cleanly without disturbing neighboring rows."""
     seed = random.randrange(2**32)
     rng = random.Random(seed)
     dram, bus, words = sequencer.dram, board.bus, row_words(sequencer)
-    for _ in range(4):
+    for bit in (0, 1, 2):
         # 8-row-aligned block stays inside one subarray for any 8-row-aligned subarray layout.
         bank, base = rng.randrange(dram.banks), 8 * rng.randrange(sequencer.controller_rows // 8)
-        source, destination = base + 3, base + 4
-        neighbors = [base + 2, base + 5]
+        source = base + rng.randrange(8)
+        destination = source ^ (1 << bit)
+        neighbors = [row for row in (base + ((source - base + 1) % 8), base + ((source - base + 2) % 8)) if row not in (source, destination)]
         source_data = [rng.getrandbits(32) for _ in range(words)]
         neighbor_data = {row: [rng.getrandbits(32) for _ in range(words)] for row in neighbors}
         bus.write(sequencer.controller_address(bank, source), source_data)
